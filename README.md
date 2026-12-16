@@ -22,3 +22,7 @@ You plan routes for a three-person entry team, then watch the raid play out. Pau
 ## Running it
 
 Open `index.html` in a browser. To play on an iPhone or iPad, turn on GitHub Pages for this repo and use Safari's "Add to Home Screen".
+
+## Credits
+
+Character and floor sprites are from the Kenney "Top-down Shooter" pack (https://kenney.nl), released under CC0 (public domain).

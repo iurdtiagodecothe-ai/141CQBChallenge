@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Entry Team</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#0b0f14;--panel:#141b23;--line:#26313d;--text:#e6edf3;--dim:#8a98a8;--acc:#4fc3f7;--bad:#e05555;--good:#6fcf7f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.35 -apple-system,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#app{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#top{display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px}
+#top b{letter-spacing:.08em;font-size:12px;color:var(--acc)}
+#hud{flex:1;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+#stage{position:relative;flex:1;min-height:0}
+#cv{position:absolute;inset:0;display:block;touch-action:none}
+#toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(10,14,20,.88);border:1px solid var(--line);padding:7px 12px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;text-align:center}
+#bar{background:var(--panel);border-top:1px solid var(--line);padding:6px 8px;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;gap:6px}
+button{flex:1;min-height:42px;border:1px solid var(--line);background:#1b2430;color:var(--text);border-radius:9px;font:inherit;font-weight:600;padding:4px 6px}
+button:active{background:#243142}
+button.on{background:var(--acc);color:#04202e;border-color:var(--acc)}
+button:disabled{opacity:.4}
+button.go{background:#1f6f3a;border-color:#2b8f4d}
+button.stop{background:#7a2a2a;border-color:#a33}
+.op{font-size:12px;line-height:1.2}
+.op small{display:block;font-weight:400;color:inherit;opacity:.8}
+.op.dead{opacity:.35;text-decoration:line-through}
+#ov{position:absolute;inset:0;background:rgba(5,8,12,.94);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;z-index:5}
+#ov.hide{display:none}
+.card{max-width:460px;width:100%}
+.card h1{margin:0 0 2px;letter-spacing:.12em;font-size:26px;color:var(--acc)}
+.card h2{margin:0 0 8px;font-size:22px}
+.sub{color:var(--dim);margin:0 0 14px}
+.card ol{padding-left:18px;margin:14px 0 0;color:var(--dim);font-size:13px}
+.card li{margin-bottom:4px}
+.mbtn{display:block;width:100%;text-align:left;margin-bottom:8px;padding:10px 12px}
+.mbtn small{display:block;font-weight:400;color:var(--dim)}
+.stats{margin:10px 0 16px;color:var(--dim)}
+.stats div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><b>ENTRY TEAM</b><span id="mname"></span><span id="hud"></span><button id="snd" style="flex:none;min-height:30px;width:48px">Snd</button><button id="spd" style="flex:none;min-height:30px;width:48px">1×</button></div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="toast"></div>
+    <div id="ov"></div>
+  </div>
+  <div id="bar">
+    <div class="row" id="opsrow"></div>
+    <div class="row">
+      <button id="bMove" class="on">Move</button>
+      <button id="bFlash">Flash</button>
+      <button id="bFace">Face</button>
+      <button id="bHold">Hold</button>
+      <button id="bGrp">Team A</button>
+      <button id="bClear">Clear</button>
+    </div>
+    <div class="row">
+      <button id="bPlay" class="go">▶ Go</button>
+      <button id="bGoB" disabled>GO!</button>
+      <button id="bRestart">Restart</button>
+      <button id="bMenu">Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const T=32, R=7, SPEED=72;
+const MISSIONS=[
+{name:'Corner Store',brief:'Four armed men and one hostage in a small shop. Clear it.',map:[
+"oooooooooooooooo",
+"oooPPPoooooooooo",
+"oooooooooooooooo",
+"###+######+#####",
+"#.....#........#",
+"#..e..#...e....#",
+"#.....+........#",
+"#.....#........#",
+"###+#####+######",
+"#.......#......#",
+"#..e....#..h...#",
+"#.......+..g...#",
+"#.......#......#",
+"################"]},
+{name:'Warehouse',brief:'Six hostiles, two hostages, two floors of rooms. Use Team B to hit the second door at the same moment.',map:[
+"oooooooooooooooooooo",
+"oooooPPPoooooooooooo",
+"oooooooooooooooooooo",
+"####+#########+#####",
+"#......#...........#",
+"#..e...+.........e.#",
+"#......#...........#",
+"###+###########+####",
+"#..........#.......#",
+"#...e......+...e...#",
+"#.......g..#.......#",
+"#......h...#..h....#",
+"#..........#....g..#",
+"####################"]},
+{name:'Apartment Block',brief:'Seven hostiles across three rooms per floor, two hostages. The middle rooms have no outside door, so plan your way in.',map:[
+"oooooooooooooooooooooo",
+"oooooPPPoooooooooooooo",
+"oooooooooooooooooooooo",
+"####+###########+#####",
+"#.....#.......#......#",
+"#..e..+...e...+...e..#",
+"#.....#.......#......#",
+"###+######+######+####",
+"#.....#.......#......#",
+"#..e..+...h...+..g.h.#",
+"#.....#...g...#......#",
+"#.....#.......#...e..#",
+"######################"]},
+{name:'Compound',brief:'A guarded courtyard, then three hostages in the rooms behind it. Expect a lookout outside.',map:[
+"oooooooooooooooooooooooo",
+"oooooooPPPoooooooooooooo",
+"oooooooooooooooooooooooo",
+"ooo##oooooooooooo##ooooo",
+"ooooooooooooEooooooooooo",
+"oooooooooooooooooooooooo",
+"#####+########+#########",
+"#.....#.........#......#",
+"#..e..+....e....+..e...#",
+"#.....#.........#......#",
+"###+#######+#######+####",
+"#.....#.........#......#",
+"#..g.h+...h....g+...h..#",
+"#.....#.........#.g....#",
+"########################"]}
+];
+
+/* ---------- random building generator (Tour of Duty) ---------- */
+let tourLevel=1;
+function genMission(level){
+  const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+  for(let tries=0;tries<300;tries++){
+    const W=20+2*ri(0,2),H=12;
+    const g=[];
+    for(let y=0;y<H;y++)g.push(Array(W).fill(y<3?'o':'#'));
+    const d1=ri(6,9),d2=ri(d1+5,W-6);
+    const xr=[[1,d1-1],[d1+1,d2-1],[d2+1,W-2]];
+    const bands=[4,8];
+    for(const y0 of bands)for(const [a,b] of xr)for(let y=y0;y<y0+3;y++)for(let x=a;x<=b;x++)g[y][x]='.';
+    const pick=([a,b])=>b-a>=2?ri(a+1,b-1):a;
+    const adj=Array.from({length:7},()=>[]);
+    const link=(p,q)=>{adj[p].push(q);adj[q].push(p)};
+    for(let c=0;c<3;c++){if(Math.random()<.55){g[3][pick(xr[c])]='+';link(6,c)}}
+    for(let c=0;c<3;c++){if(Math.random()<.7){g[7][pick(xr[c])]='+';link(c,3+c)}}
+    for(let b=0;b<2;b++)for(let c=0;c<2;c++){if(Math.random()<.75){g[bands[b]+1][c===0?d1:d2]='+';link(b*3+c,b*3+c+1)}}
+    const seen=new Set([6]),q=[6];
+    while(q.length){const n=q.pop();for(const m of adj[n])if(!seen.has(m)){seen.add(m);q.push(m)}}
+    if(seen.size<7)continue;
+    const used=new Set(),tiles=[];
+    for(let b=0;b<2;b++)for(let c=0;c<3;c++){const [a,bb]=xr[c];tiles.push({r:b*3+c,x0:a,x1:bb,y0:bands[b]})}
+    const free=(r,x,y)=>g[y][x]==='.'&&!used.has(x+','+y)&&r.x0<=x&&x<=r.x1&&y>=r.y0&&y<r.y0+3;
+    const place=(ch,room)=>{
+      for(let k=0;k<40;k++){
+        const x=ri(room.x0,room.x1),y=ri(room.y0,room.y0+2);
+        if(free(room,x,y)&&!(g[y-1]&&g[y-1][x]==='+')&&!(g[y+1]&&g[y+1][x]==='+')){used.add(x+','+y);g[y][x]=ch;return {x,y}}
+      }
+      return null;
+    };
+    const nh=Math.min(1+Math.floor(level/2),3),ne=Math.min(3+level,8);
+    let ok=true;
+    for(let k=0;k<nh&&ok;k++){
+      const room=tiles[ri(0,5)],hp=place('h',room);
+      if(!hp){ok=false;break}
+      const nb=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:hp.x+dx,y:hp.y+dy})).filter(p=>free(room,p.x,p.y));
+      if(!nb.length){ok=false;break}
+      const p=nb[ri(0,nb.length-1)];used.add(p.x+','+p.y);g[p.y][p.x]='g';
+    }
+    if(!ok)continue;
+    for(let k=0;k<ne;k++)place('e',tiles[ri(0,5)]);
+    const sx=ri(2,W-6);g[1][sx]='P';g[1][sx+1]='P';g[1][sx+2]='P';
+    return{name:'Tour of Duty, level '+level,brief:'Random building. '+ne+' hostiles plus guards, '+nh+' hostage'+(nh>1?'s':'')+'.',map:g.map(r=>r.join('')),tour:true};
+  }
+  return MISSIONS[0];
+}
+
+const TOUR_I=MISSIONS.length;
+MISSIONS.push(genMission(1));
+const $=id=>document.getElementById(id);
+const cv=$('cv'), ctx=cv.getContext('2d');
+let dpr=1,cw=0,ch=0,sc=1,ox=0,oy=0;
+let cols=0,rows=0,grid=[],doors=new Map();
+let ops=[],enemies=[],hostages=[],tracers=[],fx=[];
+let cur=0,running=false,paused=true,over=false,time=0,goB=false,sel=0,mode='move',speed=1,kills=0;
+let drag=null;
+const OPCOL=['#4fc3f7','#81c784','#ffb74d'];
+const ROLES=[
+ {name:'Assault',desc:'Balanced rifleman. 2 HP, 2 flashbangs.',hp:2,fl:2,spd:1,p0:.92,pd:.055,cd:.4,kick:.55,range:10},
+ {name:'Breacher',desc:'Shotgun: deadly up close, weak at range. Kicks doors fast. 2 HP, 1 flashbang.',hp:2,fl:1,spd:1,p0:1.05,pd:.11,cd:.65,kick:.25,range:10},
+ {name:'Marksman',desc:'Accurate at long range and sees further, but slow to fire and a little slower. 2 HP, 1 flashbang.',hp:2,fl:1,spd:.92,p0:.97,pd:.022,cd:.75,kick:.55,range:12.5},
+ {name:'Heavy',desc:'Armoured. Takes 3 hits but moves slowly. 1 flashbang.',hp:3,fl:1,spd:.78,p0:.88,pd:.06,cd:.45,kick:.6,range:10}
+];
+let loadout=[0,1,2],goSig=0;
+try{const k=JSON.parse(localStorage.getItem('entryteam_kit')||'null');if(Array.isArray(k)&&k.length===3&&k.every(v=>v>=0&&v<ROLES.length))loadout=k}catch(e){}
+
+/* ---------- helpers ---------- */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function angDiff(a,b){let d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d}
+function turnTo(a,b,s){return a+clamp(angDiff(b,a),-s,s)}
+function tileAt(tx,ty){if(tx<0||ty<0||tx>=cols||ty>=rows)return '#';return grid[ty][tx]}
+function doorClosed(tx,ty){const d=doors.get(ty*cols+tx);return !!d&&!d.open}
+function solidTile(tx,ty){const c=tileAt(tx,ty);return c==='#'||(c==='+'&&doorClosed(tx,ty))}
+function solidAt(x,y){return solidTile(Math.floor(x/T),Math.floor(y/T))}
+function wallAt(x,y){return tileAt(Math.floor(x/T),Math.floor(y/T))==='#'}
+function canStand(x,y){return !(solidAt(x-R,y-R)||solidAt(x+R,y-R)||solidAt(x-R,y+R)||solidAt(x+R,y+R))}
+function pathOK(x,y){const r=6;return !(wallAt(x-r,y-r)||wallAt(x+r,y-r)||wallAt(x-r,y+r)||wallAt(x+r,y+r))}
+function los(x1,y1,x2,y2){const d=Math.hypot(x2-x1,y2-y1),n=Math.ceil(d/6);for(let i=1;i<n;i++){const t=i/n;if(solidAt(x1+(x2-x1)*t,y1+(y2-y1)*t))return false}return true}
+function canSee(s,t,fov,range){const dx=t.x-s.x,dy=t.y-s.y,d=Math.hypot(dx,dy);if(d>range)return false;if(d>2&&Math.abs(angDiff(Math.atan2(dy,dx),s.a))>fov/2)return false;return los(s.x,s.y,t.x,t.y)}
+function doorHoriz(tx,ty){return tileAt(tx-1,ty)==='#'&&tileAt(tx+1,ty)==='#'}
+function fmt(t){const m=Math.floor(t/60),s=Math.floor(t%60);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
+let toastTimer=0;
+function toast(s,ms=2200){const t=$('toast');t.textContent=s;t.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.style.opacity=0},ms)}
+
+/* ---------- mission setup ---------- */
+function loadMission(i){
+  cur=i;const M=MISSIONS[i];
+  rows=M.map.length;cols=M.map[0].length;
+  grid=[];doors=new Map();ops=[];enemies=[];hostages=[];tracers=[];fx=[];
+  const spawns=[],doorList=[];
+  for(let y=0;y<rows;y++){
+    const row=[];
+    for(let x=0;x<cols;x++){
+      let c=M.map[y][x];const cx=x*T+T/2,cy=y*T+T/2;
+      if(c==='P'){spawns.push({x:cx,y:cy});c='o'}
+      else if(c==='e'||c==='g'){enemies.push({x:cx,y:cy,a:0,a0:0,hp:1,cd:.5,alert:0,blind:0,react:0,tgt:null,ph:Math.random()*6,exec:0,guard:c==='g',h:null,dead:false,vis:false,known:false,reveal:0});c='.'}
+      else if(c==='E'){enemies.push({x:cx,y:cy,a:0,a0:0,hp:1,cd:.5,alert:0,blind:0,react:0,tgt:null,ph:Math.random()*6,exec:0,guard:false,h:null,dead:false,vis:false,known:false,reveal:0});c='o'}
+      else if(c==='h'){hostages.push({x:cx,y:cy,alive:true,rescued:false,seen:false});c='.'}
+      else if(c==='+'){doors.set(y*cols+x,{open:false});doorList.push({x:cx,y:cy})}
+      row.push(c);
+    }
+    grid.push(row);
+  }
+  for(const e of enemies){
+    let best=1e9,bd=null;
+    for(const d of doorList){const dd=Math.hypot(d.x-e.x,d.y-e.y);if(dd<best&&dd<T*9){best=dd;bd=d}}
+    e.a0=bd?Math.atan2(bd.y-e.y,bd.x-e.x):Math.random()*6.28;e.a=e.a0;
+    if(e.guard){let hb=1e9;for(const h of hostages){const dd=Math.hypot(h.x-e.x,h.y-e.y);if(dd<hb){hb=dd;e.h=h}}}
+  }
+  spawns.sort((a,b)=>a.x-b.x);
+  spawns.slice(0,3).forEach((s,k)=>ops.push({i:k,r:ROLES[loadout[k]],x:s.x,y:s.y,a:Math.PI/2,hp:ROLES[loadout[k]].hp,path:[],pi:0,grp:'A',cd:0,react:0,kick:0,flashes:ROLES[loadout[k]].fl,holding:false,blind:0,dead:false,finalA:null,stuck:0,wait:0,tgt:null,moving:false,mdir:Math.PI/2,color:OPCOL[k],reveal:0}));
+  running=false;paused=true;over=false;time=0;goB=false;goSig=0;sel=0;kills=0;drag=null;
+  $('mname').textContent='· '+M.name;
+  setMode('move');
+  resize();syncButtons(true);
+  toast(M.brief,3600);
+}
+
+/* ---------- sound ---------- */
+let AC=null,sndOn=true,lastSnd=0;
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended'){try{AC.resume()}catch(e){}}return AC}
+function noiseBurst(dur,vol,freq){
+  const a=sndOn&&ac();if(!a)return;
+  const n=Math.floor(a.sampleRate*dur),b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+  const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
+  s.buffer=b;f.type='lowpass';f.frequency.value=freq;g.gain.value=vol;
+  s.connect(f);f.connect(g);g.connect(a.destination);s.start();
+}
+function tone(freq,dur,vol,type){
+  const a=sndOn&&ac();if(!a)return;
+  const o=a.createOscillator(),g=a.createGain();
+  o.type=type||'sine';o.frequency.value=freq;g.gain.setValueAtTime(vol,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+dur);
+  o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+dur);
+}
+
+/* ---------- combat ---------- */
+function noise(x,y,r){for(const e of enemies){if(e.dead)continue;if(Math.hypot(e.x-x,e.y-y)<=r){e.alert=Math.max(e.alert,6);e.nAng=Math.atan2(y-e.y,x-e.x)}}}
+function shoot(s,t,sOp){
+  const d=Math.hypot(t.x-s.x,t.y-s.y);let p;
+  if(sOp)p=clamp(s.r.p0-d/T*s.r.pd-(s.moving?.15:0),.2,.95);
+  else p=clamp(.7-d/T*.05-(t.moving?.1:0),.2,.7);
+  const hit=Math.random()<p;
+  tracers.push({x1:s.x,y1:s.y,x2:hit?t.x:t.x+(Math.random()-.5)*34,y2:hit?t.y:t.y+(Math.random()-.5)*34,t:.12,op:sOp});
+  s.reveal=.5;noise(s.x,s.y,7*T);
+  if(time-lastSnd>.04){lastSnd=time;noiseBurst(.08,sOp?.22:.16,sOp?3200:1700)}
+  if(hit&&t.hp<=0)tone(sOp?140:90,.25,.18,'triangle');
+  if(hit){t.hp--;if(t.hp<=0){t.dead=true;if(sOp){t.known=true;kills++}else toast('Operator '+(t.i+1)+' is down')}}
+}
+function openDoor(tx,ty){const d=doors.get(ty*cols+tx);if(d&&!d.open){d.open=true;noiseBurst(.18,.4,450);noise(tx*T+T/2,ty*T+T/2,4*T)}}
+function throwFlash(o,w){
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    const tx=Math.floor(o.x/T)+dx,ty=Math.floor(o.y/T)+dy;
+    if(tileAt(tx,ty)==='+'&&doorClosed(tx,ty)&&Math.hypot(tx*T+T/2-o.x,ty*T+T/2-o.y)<1.7*T)openDoor(tx,ty);
+  }
+  o.flashes--;
+  const tx=w.fl.x,ty=w.fl.y,d=Math.min(Math.hypot(tx-o.x,ty-o.y),9*T),ang=Math.atan2(ty-o.y,tx-o.x);
+  let lx=o.x,ly=o.y;
+  for(let r=4;r<=d;r+=4){const px=o.x+Math.cos(ang)*r,py=o.y+Math.sin(ang)*r;if(solidAt(px,py))break;lx=px;ly=py}
+  fx.push({x:lx,y:ly,t:0});noiseBurst(.45,.5,7000);tone(1800,.25,.08,'square');
+  for(const e of enemies){if(!e.dead&&Math.hypot(e.x-lx,e.y-ly)<=5.5*T&&los(lx,ly,e.x,e.y)){e.blind=4;e.alert=6;e.nAng=Math.atan2(ly-e.y,lx-e.x)}}
+  for(const q of ops){if(!q.dead&&Math.hypot(q.x-lx,q.y-ly)<=2.6*T&&los(lx,ly,q.x,q.y))q.blind=2.5}
+  noise(lx,ly,8*T);
+}
+
+function updateOp(o,dt){
+  if(o.dead)return;
+  o.cd=Math.max(0,o.cd-dt);o.blind=Math.max(0,o.blind-dt);o.reveal=Math.max(0,o.reveal-dt);
+  let tgt=null,best=1e9;
+  if(o.blind<=0)for(const e of enemies){if(e.dead)continue;const d=Math.hypot(e.x-o.x,e.y-o.y);if(d<best&&canSee(o,e,2.2,T*o.r.range)){best=d;tgt=e}}
+  let moving=false;o.holding=false;
+  const released=o.grp==='A'||goB;
+  if(o.wait>0)o.wait-=dt;
+  else if(running&&released&&o.blind<=0&&o.pi<o.path.length){
+    const w=o.path[o.pi],dx=w.x-o.x,dy=w.y-o.y,d=Math.hypot(dx,dy);
+    if(d<3){
+      if(w.hold&&!w.rel){
+        if(w.at==null)w.at=goSig;
+        if(goSig>w.at){w.rel=true;o.pi++}else o.holding=true;
+      }
+      else if(w.fl&&!w.done){w.done=true;throwFlash(o,w);o.wait=.9}
+      else o.pi++;
+    }else{
+      const ux=dx/d,uy=dy/d,px=o.x+ux*(R+4),py=o.y+uy*(R+4),dtx=Math.floor(px/T),dty=Math.floor(py/T);
+      o.mdir=Math.atan2(uy,ux);
+      if(tileAt(dtx,dty)==='+'&&doorClosed(dtx,dty)){
+        o.kick+=dt;o.mdir=Math.atan2(dty*T+T/2-o.y,dtx*T+T/2-o.x);
+        if(o.kick>=o.r.kick){openDoor(dtx,dty);o.kick=0}
+      }else{
+        o.kick=0;
+        const st=Math.min(SPEED*o.r.spd*dt,d),nx=o.x+ux*st,ny=o.y+uy*st;let mv=false;
+        if(canStand(nx,o.y)){o.x=nx;mv=true}
+        if(canStand(o.x,ny)){o.y=ny;mv=true}
+        moving=mv;
+        if(!mv){o.stuck+=dt;if(o.stuck>.8){o.pi++;o.stuck=0}}else o.stuck=0;
+      }
+    }
+  }
+  o.moving=moving;
+  if(tgt){
+    const ta=Math.atan2(tgt.y-o.y,tgt.x-o.x);
+    o.a=turnTo(o.a,ta,10*dt);
+    if(o.tgt!==tgt){o.tgt=tgt;o.react=.25}
+    o.react-=dt;
+    if(running&&o.react<=0&&o.cd<=0&&Math.abs(angDiff(ta,o.a))<.2){shoot(o,tgt,true);o.cd=o.r.cd}
+  }else{
+    o.tgt=null;
+    if(moving||o.kick>0)o.a=turnTo(o.a,o.mdir,8*dt);
+    else if(o.finalA!=null&&o.pi>=o.path.length)o.a=turnTo(o.a,o.finalA,6*dt);
+  }
+  for(const h of hostages){if(h.alive&&!h.rescued&&Math.hypot(h.x-o.x,h.y-o.y)<18){h.rescued=true;h.seen=true;toast('Hostage secured')}}
+}
+function updateEnemy(e,dt){
+  if(e.dead)return;
+  e.cd=Math.max(0,e.cd-dt);
+  if(e.blind>0){e.blind-=dt;return}
+  e.alert=Math.max(0,e.alert-dt);
+  let tgt=null,best=1e9;
+  for(const o of ops){if(o.dead)continue;const d=Math.hypot(o.x-e.x,o.y-e.y);if(d<best&&canSee(e,o,2.1,T*9)){best=d;tgt=o}}
+  if(tgt){
+    e.alert=Math.max(e.alert,6);e.nAng=Math.atan2(tgt.y-e.y,tgt.x-e.x);
+    e.a=turnTo(e.a,e.nAng,5*dt);
+    if(e.tgt!==tgt){e.tgt=tgt;e.react=.5}
+    e.react-=dt;
+    if(e.react<=0&&e.cd<=0&&Math.abs(angDiff(e.nAng,e.a))<.25){shoot(e,tgt,false);e.cd=.8}
+  }else{
+    e.tgt=null;
+    if(e.alert>0&&e.nAng!=null)e.a=turnTo(e.a,e.nAng,3*dt);
+    else e.a=turnTo(e.a,e.a0+Math.sin(time*.6+e.ph)*.55,2*dt);
+  }
+  if(e.guard&&e.h&&e.h.alive&&!e.h.rescued&&e.alert>0){
+    if(e.exec===0)toast('Hostage in danger. Take out the guard!');
+    e.exec+=dt;if(e.exec>6){e.h.alive=false}
+  }
+}
+function update(dt){
+  time+=dt;
+  for(const o of ops)updateOp(o,dt);
+  for(const e of enemies)updateEnemy(e,dt);
+  for(const e of enemies){
+    e.reveal=Math.max(0,e.reveal-dt);e.vis=false;
+    if(e.dead)continue;
+    for(const o of ops){if(!o.dead&&o.blind<=0&&canSee(o,e,2.2,T*o.r.range)){e.vis=true;break}}
+  }
+  for(const h of hostages){if(!h.seen&&h.alive)for(const o of ops){if(!o.dead&&canSee(o,h,2.2,T*o.r.range)){h.seen=true;break}}}
+  for(const t of tracers)t.t-=dt;tracers=tracers.filter(t=>t.t>0);
+  for(const f of fx)f.t+=dt;fx=fx.filter(f=>f.t<.6);
+  if(!over){
+    if(hostages.some(h=>!h.alive))finish(false,'A hostage was killed');
+    else if(ops.every(o=>o.dead))finish(false,'The team was lost');
+    else if(enemies.every(e=>e.dead)&&hostages.every(h=>h.rescued))finish(true,'Building secure');
+  }
+}
+function finish(win,why){
+  over=true;paused=true;
+  if(win){tone(523,.25,.15);setTimeout(()=>tone(659,.25,.15),180);setTimeout(()=>tone(784,.4,.15),360)}else tone(150,.7,.18,'sawtooth');
+  try{if(win){const s=JSON.parse(localStorage.getItem('entryteam')||'{}');s[cur]=1;localStorage.setItem('entryteam',JSON.stringify(s))}}catch(e){}
+  setTimeout(()=>showResult(win,why),900);
+}
+
+/* ---------- drawing ---------- */
+function visPoly(o){
+  const pts=[[o.x,o.y]],N=34,fov=2.2;
+  for(let i=0;i<=N;i++){
+    const a=o.a-fov/2+fov*i/N,c=Math.cos(a),s=Math.sin(a);let r=0;
+    while(r<T*o.r.range){r+=5;if(solidAt(o.x+c*r,o.y+s*r))break}
+    pts.push([o.x+c*r,o.y+s*r]);
+  }
+  return pts;
+}
+function pathEnd(o){return(o.path.length>0&&o.pi<o.path.length)?o.path[o.path.length-1]:{x:o.x,y:o.y}}
+function pendingHold(o){return o.path.slice(o.pi).some(n=>n.hold&&!n.rel)}
+function pendingFlash(o){return o.path.slice(o.pi).filter(n=>n.fl&&!n.done).length}
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#0b0f14';ctx.fillRect(0,0,cv.width,cv.height);
+  if(!cols)return;
+  ctx.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    const c=grid[y][x],px=x*T,py=y*T;
+    if(c==='#'){ctx.fillStyle='#56606c';ctx.fillRect(px,py,T,T);ctx.strokeStyle='#3b434d';ctx.lineWidth=1;ctx.strokeRect(px+.5,py+.5,T-1,T-1)}
+    else{
+      ctx.fillStyle=c==='o'?((x+y)%2?'#1b2a24':'#1d2d27'):((x+y)%2?'#2a3440':'#27313c');
+      ctx.fillRect(px,py,T,T);
+      if(c==='+'){
+        const d=doors.get(y*cols+x),h=doorHoriz(x,y);ctx.fillStyle='#b0793a';
+        if(!d.open){if(h)ctx.fillRect(px,py+12,T,8);else ctx.fillRect(px+12,py,8,T)}
+        else{if(h)ctx.fillRect(px,py,5,22);else ctx.fillRect(px,py,22,5)}
+      }
+    }
+  }
+  for(const o of ops){
+    if(o.dead||o.blind>0)continue;
+    const p=visPoly(o);ctx.fillStyle='rgba(130,200,255,0.10)';ctx.beginPath();p.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.fill();
+  }
+  for(const o of ops){
+    if(o.dead)continue;
+    ctx.strokeStyle=o.color;ctx.fillStyle=o.color;ctx.lineWidth=o.i===sel?3:2;ctx.globalAlpha=o.i===sel?.95:.6;
+    if(o.pi<o.path.length){
+      ctx.setLineDash([7,5]);ctx.beginPath();ctx.moveTo(o.x,o.y);
+      for(let k=o.pi;k<o.path.length;k++)ctx.lineTo(o.path[k].x,o.path[k].y);
+      ctx.stroke();ctx.setLineDash([]);
+      for(let k=o.pi;k<o.path.length;k++){
+        const n=o.path[k];
+        if(n.hold&&!n.rel){
+          ctx.fillStyle='#ff9d3d';ctx.fillRect(n.x-5,n.y-5,10,10);ctx.fillStyle='#1a1006';ctx.fillRect(n.x-2.5,n.y-3,2,6);ctx.fillRect(n.x+.5,n.y-3,2,6);
+          ctx.fillStyle=o.color;
+        }
+        if(n.fl&&!n.done){
+          ctx.strokeStyle='#ffe066';ctx.fillStyle='#ffe066';ctx.lineWidth=1.5;ctx.setLineDash([3,4]);
+          ctx.beginPath();ctx.moveTo(n.x,n.y);ctx.lineTo(n.fl.x,n.fl.y);ctx.stroke();ctx.setLineDash([]);
+          ctx.beginPath();ctx.arc(n.fl.x,n.fl.y,10,0,6.3);ctx.stroke();
+          ctx.save();ctx.translate(n.x,n.y);ctx.rotate(.785);ctx.fillRect(-4,-4,8,8);ctx.restore();
+          ctx.strokeStyle=o.color;ctx.fillStyle=o.color;
+        }
+      }
+      const e=o.path[o.path.length-1];ctx.beginPath();ctx.arc(e.x,e.y,3.5,0,6.3);ctx.fill();
+    }
+    if(o.finalA!=null){const e=pathEnd(o);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.x+Math.cos(o.finalA)*20,e.y+Math.sin(o.finalA)*20);ctx.stroke()}
+    ctx.globalAlpha=1;
+  }
+  for(const h of hostages){
+    if(!h.seen&&!h.rescued)continue;
+    ctx.beginPath();ctx.arc(h.x,h.y,6,0,6.3);
+    if(!h.alive){ctx.strokeStyle='#e05555';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(h.x-5,h.y-5);ctx.lineTo(h.x+5,h.y+5);ctx.moveTo(h.x+5,h.y-5);ctx.lineTo(h.x-5,h.y+5);ctx.stroke()}
+    else if(h.rescued){ctx.fillStyle='rgba(111,207,127,.55)';ctx.fill()}
+    else{
+      ctx.fillStyle='#f4f4ff';ctx.fill();
+      const g=enemies.find(e=>e.h===h);
+      if(g&&g.exec>0&&!g.dead){ctx.strokeStyle='#e05555';ctx.lineWidth=3;ctx.beginPath();ctx.arc(h.x,h.y,10,-1.57,-1.57+6.28*Math.min(1,g.exec/6));ctx.stroke()}
+    }
+  }
+  for(const e of enemies){
+    if(e.dead){
+      if(e.known){ctx.strokeStyle='rgba(224,85,85,.5)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(e.x-5,e.y-5);ctx.lineTo(e.x+5,e.y+5);ctx.moveTo(e.x+5,e.y-5);ctx.lineTo(e.x-5,e.y+5);ctx.stroke()}
+      continue;
+    }
+    if(!(e.vis||e.reveal>0))continue;
+    ctx.fillStyle='#e05555';ctx.beginPath();ctx.arc(e.x,e.y,7,0,6.3);ctx.fill();
+    ctx.strokeStyle='#ffd0d0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.x+Math.cos(e.a)*13,e.y+Math.sin(e.a)*13);ctx.stroke();
+    if(e.blind>0){ctx.strokeStyle='#ffe066';ctx.beginPath();ctx.arc(e.x,e.y,11,0,6.3);ctx.stroke()}
+  }
+  for(const o of ops){
+    if(o.dead){ctx.strokeStyle='#888';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(o.x-6,o.y-6);ctx.lineTo(o.x+6,o.y+6);ctx.moveTo(o.x+6,o.y-6);ctx.lineTo(o.x-6,o.y+6);ctx.stroke();continue}
+    if(o.i===sel){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(o.x,o.y,11,0,6.3);ctx.stroke()}
+    ctx.fillStyle=o.color;ctx.beginPath();ctx.arc(o.x,o.y,7.5,0,6.3);ctx.fill();
+    ctx.strokeStyle='#05131c';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x+Math.cos(o.a)*15,o.y+Math.sin(o.a)*15);ctx.stroke();
+    ctx.fillStyle='#04202e';ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(o.i+1),o.x,o.y+.5);
+    if(o.hp<2){ctx.fillStyle='#e05555';ctx.fillRect(o.x-6,o.y-14,12,2.5)}
+    if(o.blind>0){ctx.strokeStyle='#ffe066';ctx.lineWidth=2;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(o.x,o.y,13,0,6.3);ctx.stroke();ctx.setLineDash([])}
+    if(o.grp==='B'&&!goB){ctx.fillStyle='#fff';ctx.font='bold 9px system-ui';ctx.fillText('B',o.x+12,o.y-10)}
+  }
+  for(const t of tracers){ctx.strokeStyle=t.op?'rgba(255,255,200,'+(t.t/.12)+')':'rgba(255,140,140,'+(t.t/.12)+')';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(t.x1,t.y1);ctx.lineTo(t.x2,t.y2);ctx.stroke()}
+  for(const f of fx){const k=f.t/.6;ctx.fillStyle='rgba(255,255,255,'+(.8*(1-k))+')';ctx.beginPath();ctx.arc(f.x,f.y,10+k*5*T/2.5,0,6.3);ctx.fill()}
+}
+
+/* ---------- UI ---------- */
+let lastOpsHtml='';
+function syncButtons(force){
+  const html=ops.map(o=>`<button class="op ${o.i===sel?'on':''} ${o.dead?'dead':''}" data-i="${o.i}">Op ${o.i+1} ${o.r.name}<small>HP ${Math.max(0,o.hp)} · Flash ${o.flashes-pendingFlash(o)}${o.holding?' · holding':''}</small></button>`).join('');
+  if(force||html!==lastOpsHtml){$('opsrow').innerHTML=html;lastOpsHtml=html}
+  const so=ops[sel];
+  $('bGrp').textContent='Team '+(so?so.grp:'A');
+  $('bGrp').disabled=goB||!so;
+  $('bPlay').textContent=!running?'▶ Go':paused?'▶ Resume':'⏸ Pause';
+  $('bPlay').className=(running&&!paused)?'stop':'go';
+  $('bGoB').disabled=!running||over;
+  $('bGoB').className=(running&&(!goB&&ops.some(o=>o.grp==='B'&&!o.dead)||ops.some(o=>o.holding)))?'go':'';
+  $('hud').textContent=`Hostiles ${enemies.filter(e=>!e.dead).length}/${enemies.length}  ·  ${fmt(time)}`;
+}
+function setMode(m){mode=m;$('bMove').classList.toggle('on',m==='move');$('bFlash').classList.toggle('on',m==='flash');$('bFace').classList.toggle('on',m==='face');$('bHold').classList.toggle('on',m==='hold')}
+$('opsrow').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;if(!ops[i].dead){sel=i;syncButtons(true)}});
+$('bMove').onclick=()=>setMode('move');
+$('bFlash').onclick=()=>{setMode('flash');toast('Tap where to throw a flashbang. It goes off when the route reaches its end.')};
+$('bFace').onclick=()=>{setMode('face');toast('Tap to set which way this operator looks when stopped.')};
+$('bHold').onclick=()=>{setMode('hold');toast('Tap to make this operator wait at the end of their route until you press GO!')};
+$('bGrp').onclick=()=>{const o=ops[sel];if(o&&!goB){o.grp=o.grp==='A'?'B':'A';syncButtons(true);if(o.grp==='B')toast('Team B holds until you press GO!.')}};
+$('bClear').onclick=()=>{const o=ops[sel];if(o){o.path=o.path.slice(0,o.pi);o.path.length=0;o.pi=0;o.finalA=null;syncButtons(true)}};
+$('bPlay').onclick=()=>{if(over)return;if(!running){running=true;paused=false}else paused=!paused;syncButtons(true)};
+$('bGoB').onclick=()=>{goB=true;goSig++;toast('Go! Go! Go!',900);syncButtons(true)};
+$('bRestart').onclick=()=>{$('ov').className='hide';loadMission(cur)};
+$('bMenu').onclick=showMenu;
+$('snd').onclick=()=>{sndOn=!sndOn;$('snd').textContent=sndOn?'Snd':'Mute';if(sndOn){ac();tone(600,.1,.1)}};
+$('spd').onclick=()=>{speed=speed%3+1;$('spd').textContent=speed+'×'};
+
+function showMenu(){
+  let done={};try{done=JSON.parse(localStorage.getItem('entryteam')||'{}')}catch(e){}
+  $('ov').className='';
+  $('ov').innerHTML=`<div class="card"><h1>ENTRY TEAM</h1><p class="sub">Real-time breach and clear tactics. Plan, pause, execute.</p>
+  ${MISSIONS.map((m,i)=>i===TOUR_I?`<button class="mbtn" data-m="${i}">∞ Tour of Duty<small>Endless random buildings that get harder each level. Currently level ${tourLevel}.</small></button>`:`<button class="mbtn" data-m="${i}">${i+1}. ${m.name}${done[i]?' ✓':''}<small>${m.brief}</small></button>`).join('')}
+  <ol><li>Tap an operator, then drag to draw a route. Doors are kicked open on the way.</li>
+  <li><b>Flash</b>: tap a spot to throw a flashbang when the route ends. Stay out of the blast.</li>
+  <li><b>Face</b>: tap to set where an operator looks when stopped.</li>
+  <li><b>Hold</b>: tap to make an operator wait at the end of their route. Press <b>GO!</b> to release everyone who is holding, so the team breaches together.</li>
+  <li>Press <b>▶ Go</b> to start. Pause any time to redraw routes. Operators in <b>Team B</b> also wait for the first <b>GO!</b>.</li>
+  <li>Kill every hostile and touch each hostage before their guard executes them.</li></ol></div>`;
+  $('ov').querySelectorAll('.mbtn').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.m;if(i===TOUR_I)MISSIONS[TOUR_I]=genMission(tourLevel);
+    showLoadout(i);
+  });
+}
+function showLoadout(i){
+  const M=MISSIONS[i];
+  const draw=()=>{
+    $('ov').innerHTML=`<div class="card"><h2>${M.name}</h2><p class="sub">${M.brief}</p>
+    ${[0,1,2].map(k=>`<div style="margin-bottom:12px"><div style="color:${OPCOL[k]};font-weight:700;margin-bottom:4px">Operator ${k+1}</div>
+      <div class="row" style="flex-wrap:wrap">${ROLES.map((r,ri)=>`<button class="${loadout[k]===ri?'on':''}" data-k="${k}" data-r="${ri}" style="min-height:36px;font-size:12px">${r.name}</button>`).join('')}</div>
+      <div style="color:var(--dim);font-size:12px;margin-top:4px">${ROLES[loadout[k]].desc}</div></div>`).join('')}
+    <button class="mbtn go" id="lStart" style="text-align:center;font-size:16px">Start mission</button>
+    <button class="mbtn" id="lBack" style="text-align:center">Back</button></div>`;
+    $('ov').querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{loadout[+b.dataset.k]=+b.dataset.r;draw()});
+    $('lStart').onclick=()=>{try{localStorage.setItem('entryteam_kit',JSON.stringify(loadout))}catch(e){}$('ov').className='hide';loadMission(i)};
+    $('lBack').onclick=showMenu;
+  };
+  $('ov').className='';draw();
+}
+function showResult(win,why){
+  const lost=ops.filter(o=>o.dead).length;
+  $('ov').className='';
+  $('ov').innerHTML=`<div class="card"><h2 style="color:${win?'var(--good)':'var(--bad)'}">${win?'MISSION COMPLETE':'MISSION FAILED'}</h2><p class="sub">${why}</p>
+  <div class="stats"><div><span>Time</span><span>${fmt(time)}</span></div><div><span>Hostiles down</span><span>${enemies.filter(e=>e.dead).length}/${enemies.length}</span></div><div><span>Hostages secured</span><span>${hostages.filter(h=>h.rescued).length}/${hostages.length}</span></div><div><span>Operators lost</span><span>${lost}</span></div></div>
+  <button class="mbtn" id="rRetry">Retry mission</button>
+  ${win&&(cur===TOUR_I||cur+1<TOUR_I)?'<button class="mbtn go" id="rNext">'+(cur===TOUR_I?'Next building (level '+(tourLevel+1)+')':'Next mission')+'</button>':''}
+  <button class="mbtn" id="rMenu">Mission list</button></div>`;
+  $('rRetry').onclick=()=>{$('ov').className='hide';loadMission(cur)};
+  if($('rNext'))$('rNext').onclick=()=>{
+    $('ov').className='hide';
+    if(cur===TOUR_I){tourLevel++;MISSIONS[TOUR_I]=genMission(tourLevel);loadMission(TOUR_I)}
+    else loadMission(cur+1);
+  };
+  $('rMenu').onclick=showMenu;
+}
+
+/* ---------- input ---------- */
+function toWorld(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-ox)/sc,y:(e.clientY-r.top-oy)/sc}}
+cv.addEventListener('pointerdown',e=>{
+  if(over||!ops.length)return;
+  e.preventDefault();cv.setPointerCapture(e.pointerId);
+  const p=toWorld(e),o=ops[sel];
+  if(mode==='flash'){
+    if(o.dead)return;
+    if(o.flashes-pendingFlash(o)<=0){toast('No flashbangs left');return}
+    const end=pathEnd(o);let tx=p.x,ty=p.y;const d=Math.hypot(tx-end.x,ty-end.y);
+    if(d>9*T){tx=end.x+(tx-end.x)/d*9*T;ty=end.y+(ty-end.y)/d*9*T}
+    if(o.pi>=o.path.length){o.path=[];o.pi=0}
+    o.path.push({x:end.x,y:end.y,fl:{x:tx,y:ty},done:false});
+    syncButtons(true);return;
+  }
+  if(mode==='hold'){
+    if(o.dead)return;
+    const end=pathEnd(o);
+    if(o.pi>=o.path.length){o.path=[];o.pi=0}
+    o.path.push({x:end.x,y:end.y,hold:true,rel:false,at:null});
+    return;
+  }
+  if(mode==='face'){if(!o.dead){const end=pathEnd(o);o.finalA=Math.atan2(p.y-end.y,p.x-end.x)}return}
+  if(!o.dead){
+    const end=pathEnd(o);
+    if(Math.hypot(p.x-end.x,p.y-end.y)<30){drag={o,last:{x:end.x,y:end.y}};return}
+  }
+  let near=null,nd=26;
+  for(const q of ops){if(q.dead)continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<nd){nd=d;near=q}}
+  if(near){sel=near.i;syncButtons(true);drag={o:near,last:{x:near.x,y:near.y},fresh:true}}
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag)return;e.preventDefault();
+  const p=toWorld(e),d=Math.hypot(p.x-drag.last.x,p.y-drag.last.y);
+  if(d<10)return;
+  let ok=pathOK(p.x,p.y);
+  if(ok)for(let k=1;k<d/4;k++){const t=k*4/d;if(!pathOK(drag.last.x+(p.x-drag.last.x)*t,drag.last.y+(p.y-drag.last.y)*t)){ok=false;break}}
+  if(!ok)return;
+  const o=drag.o;
+  if(drag.fresh){o.path=[];o.pi=0;o.finalA=null;drag.fresh=false}
+  if(o.pi>=o.path.length){o.path=[];o.pi=0}
+  o.path.push({x:p.x,y:p.y});drag.last={x:p.x,y:p.y};
+});
+const endDrag=()=>{drag=null};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+
+/* ---------- loop ---------- */
+function resize(){
+  const st=$('stage');cw=st.clientWidth;ch=st.clientHeight;dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);
+  if(cols){sc=Math.min(cw/(cols*T),ch/(rows*T));ox=(cw-cols*T*sc)/2;oy=(ch-rows*T*sc)/2}
+}
+new ResizeObserver(resize).observe($('stage'));
+window.addEventListener('resize',resize);
+let lastT=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+  if(running&&!paused&&!over){for(let i=0;i<speed;i++)update(dt)}
+  else if(!running||paused){for(const o of ops){if(!o.dead&&o.tgt==null&&o.finalA!=null&&o.pi>=o.path.length)o.a=turnTo(o.a,o.finalA,6*dt)}
+    for(const e of enemies){e.vis=false;if(!e.dead)for(const o of ops){if(!o.dead&&o.blind<=0&&canSee(o,e,2.2,T*o.r.range)){e.vis=true;break}}}
+    for(const h of hostages){if(!h.seen&&h.alive)for(const o of ops){if(!o.dead&&canSee(o,h,2.2,T*o.r.range)){h.seen=true;break}}}
+  }
+  draw();syncButtons(false);
+  requestAnimationFrame(frame);
+}
+loadMission(0);
+showMenu();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

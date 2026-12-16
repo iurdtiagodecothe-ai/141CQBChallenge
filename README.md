@@ -1,6 +1,6 @@
 # 141 CQB Challenge
 
-A top-down, real-time tactics game for touch screens, built as a single HTML file (`index.html`) that runs in Safari on iPhone and iPad.
+A top-down, real-time tactics game for touch screens, built as a single HTML file (`index.html`).
 
 You plan routes for a three-person entry team, then watch the raid play out. Pause at any time to change the plan.
 
@@ -19,9 +19,29 @@ You plan routes for a three-person entry team, then watch the raid play out. Pau
 - Enemy vision, hearing and reactions; flashbangs blind enemies (and your own team)
 - Sound effects, 1x/2x/3x speed
 
-## Running it
+## Play in the browser
 
-Open `index.html` in a browser. To play on an iPhone or iPad, turn on GitHub Pages for this repo and use Safari's "Add to Home Screen".
+Turn on GitHub Pages (Settings, then Pages, branch `main`, folder `/ (root)`) and open the link in Safari. Use Share, then Add to Home Screen, to run it full screen.
+
+## iPad / iPhone app (no Mac needed)
+
+The `App/` folder holds a small Swift wrapper that shows `index.html` full screen. GitHub builds it on a Mac server, the same way as the Apresenta app.
+
+1. Open the **Actions** tab, choose **Build IPA**, then **Run workflow** (it also runs on every push). Wait for the green tick (about 5 to 10 minutes).
+2. Open the finished run and download **CQBChallenge-ipa** from Artifacts. Unzip it to get `CQBChallenge.ipa`.
+3. Install it on the iPad with Sideloadly (Apple ID, then Start).
+4. On the iPad: Settings, Privacy and Security, Developer Mode, On. Then Settings, General, VPN and Device Management, trust your Apple ID.
+
+With a free Apple ID the app expires after 7 days. Repeat step 3 with the same `.ipa`.
+
+If the build goes red, open the run, click the failed step and send me the last lines.
+
+## Files
+
+- `index.html`: the whole game
+- `App/`: Swift wrapper and app icon
+- `project.yml`: describes the Xcode project (XcodeGen)
+- `.github/workflows/build.yml`: build recipe
 
 ## Credits
 

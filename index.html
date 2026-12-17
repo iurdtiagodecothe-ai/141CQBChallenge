@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<title>Entry Team</title>
+<title>141 CQB Challenge</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
@@ -46,7 +46,7 @@ button.stop{background:#7a2a2a;border-color:#a33}
 </head>
 <body>
 <div id="app">
-  <div id="top"><b>ENTRY TEAM</b><span id="mname"></span><span id="hud"></span><button id="snd" style="flex:none;min-height:30px;width:48px">Snd</button><button id="spd" style="flex:none;min-height:30px;width:48px">1×</button></div>
+  <div id="top"><b>141 CQB</b><span id="mname"></span><span id="hud"></span><button id="snd" style="flex:none;min-height:30px;width:48px">Snd</button><button id="spd" style="flex:none;min-height:30px;width:48px">1×</button></div>
   <div id="stage">
     <canvas id="cv"></canvas>
     <div id="toast"></div>
@@ -557,7 +557,7 @@ $('spd').onclick=()=>{speed=speed%3+1;$('spd').textContent=speed+'×'};
 function showMenu(){
   let done={};try{done=JSON.parse(localStorage.getItem('entryteam')||'{}')}catch(e){}
   $('ov').className='';
-  $('ov').innerHTML=`<div class="card"><h1>ENTRY TEAM</h1><p class="sub">Real-time breach and clear tactics. Plan, pause, execute.</p>
+  $('ov').innerHTML=`<div class="card"><h1>141 CQB CHALLENGE</h1><p class="sub">Real-time breach and clear tactics. Plan, pause, execute.</p>
   ${MISSIONS.map((m,i)=>i===TOUR_I?`<button class="mbtn" data-m="${i}">∞ Tour of Duty<small>Endless random buildings that get harder each level. Currently level ${tourLevel}.</small></button>`:`<button class="mbtn" data-m="${i}">${i+1}. ${m.name}${done[i]?' ✓':''}<small>${m.brief}</small></button>`).join('')}
   <ol><li>Tap an operator, then drag to draw a route. Doors are kicked open on the way.</li>
   <li><b>Flash</b>: tap a spot to throw a flashbang when the route ends. Stay out of the blast.</li>

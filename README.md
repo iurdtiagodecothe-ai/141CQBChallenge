@@ -30,6 +30,8 @@ Turn on GitHub Pages (Settings, then Pages, branch `main`, folder `/ (root)`) an
 
 ## iPad / iPhone app (no Mac needed)
 
+**Quick download:** the `downloads/` folder has a ready-built `CQBChallenge.ipa` (open it on GitHub and press Download raw file) and `141CQBChallenge-source.zip` (the whole project). Install the `.ipa` with Sideloadly (step 3 below). It is built from the version at the time and may be older than the code; the Actions build below always gives the newest.
+
 The `App/` folder holds a small Swift wrapper that shows `index.html` full screen. GitHub builds it on a Mac server, the same way as the Apresenta app.
 
 1. Open the **Actions** tab, choose **Build IPA**, then **Run workflow** (it also runs on every push). Wait for the green tick (about 5 to 10 minutes).

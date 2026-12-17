@@ -37,7 +37,7 @@ button.stop{background:#7a2a2a;border-color:#a33}
 .sub{color:var(--dim);margin:0 0 14px}
 .card ol{padding-left:18px;margin:14px 0 0;color:var(--dim);font-size:13px}
 .card li{margin-bottom:4px}
-.mbtn{display:block;width:100%;text-align:left;margin-bottom:8px;padding:10px 12px}
+.mbtn{white-space:normal;display:block;width:100%;text-align:left;margin-bottom:8px;padding:10px 12px}
 .mbtn small{display:block;font-weight:400;color:var(--dim)}
 .stats{margin:10px 0 16px;color:var(--dim)}
 .stats div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}
@@ -201,7 +201,8 @@ const ROLES=[
  {name:'Marksman',desc:'Accurate at long range and sees further, but slow to fire and a little slower. 2 HP, 1 flashbang.',hp:2,fl:1,spd:.92,p0:.97,pd:.022,cd:.75,kick:.55,range:12.5},
  {name:'Heavy',desc:'Armoured. Takes 3 hits but moves slowly. 1 flashbang.',hp:3,fl:1,spd:.78,p0:.88,pd:.06,cd:.45,kick:.6,range:10}
 ];
-let loadout=[0,1,2],goSig=0;
+let loadout=[0,1,2],goSig=0,gmode='squad',soloRole=0;
+try{const g=localStorage.getItem('entryteam_gm');if(g==='solo'||g==='squad')gmode=g;const r=+localStorage.getItem('entryteam_solorole');if(r>=0&&r<4)soloRole=r}catch(e){}
 try{const k=JSON.parse(localStorage.getItem('entryteam_kit')||'null');if(Array.isArray(k)&&k.length===3&&k.every(v=>v>=0&&v<ROLES.length))loadout=k}catch(e){}
 
 /* ---------- sprites: Kenney Top-down Shooter (CC0, kenney.nl) ---------- */
@@ -258,6 +259,7 @@ function loadMission(i){
     }
     grid.push(row);
   }
+  if(gmode==='solo')enemies=enemies.filter((e,i)=>e.guard||i%3!==2);
   for(const e of enemies){
     let best=1e9,bd=null;
     for(const d of doorList){const dd=Math.hypot(d.x-e.x,d.y-e.y);if(dd<best&&dd<T*9){best=dd;bd=d}}
@@ -265,9 +267,11 @@ function loadMission(i){
     if(e.guard){let hb=1e9;for(const h of hostages){const dd=Math.hypot(h.x-e.x,h.y-e.y);if(dd<hb){hb=dd;e.h=h}}}
   }
   spawns.sort((a,b)=>a.x-b.x);
-  spawns.slice(0,3).forEach((s,k)=>ops.push({i:k,r:ROLES[loadout[k]],x:s.x,y:s.y,a:Math.PI/2,hp:ROLES[loadout[k]].hp,path:[],pi:0,grp:'A',cd:0,react:0,kick:0,flashes:ROLES[loadout[k]].fl,holding:false,blind:0,dead:false,finalA:null,stuck:0,wait:0,tgt:null,moving:false,mdir:Math.PI/2,color:OPCOL[k],reveal:0}));
+  const SOLO=gmode==='solo';
+  spawns.slice(0,SOLO?1:3).forEach((s,k)=>ops.push({i:k,r:ROLES[SOLO?soloRole:loadout[k]],x:s.x,y:s.y,a:Math.PI/2,hp:ROLES[SOLO?soloRole:loadout[k]].hp+(SOLO?1:0),path:[],pi:0,grp:'A',cd:0,react:0,kick:0,flashes:ROLES[SOLO?soloRole:loadout[k]].fl+(SOLO?1:0),holding:false,blind:0,dead:false,finalA:null,stuck:0,wait:0,tgt:null,moving:false,mdir:Math.PI/2,color:OPCOL[k],reveal:0}));
   running=false;paused=true;over=false;time=0;goB=false;goSig=0;sel=0;kills=0;drag=null;
-  $('mname').textContent='· '+M.name;
+  $('mname').textContent='· '+M.name+(gmode==='solo'?' (Solo)':'');
+  $('bGrp').style.display=gmode==='solo'?'none':'';
   setMode('move');
   resize();syncButtons(true);
   toast(M.brief,3600);
@@ -404,14 +408,14 @@ function update(dt){
   for(const f of fx)f.t+=dt;fx=fx.filter(f=>f.t<.6);
   if(!over){
     if(hostages.some(h=>!h.alive))finish(false,'A hostage was killed');
-    else if(ops.every(o=>o.dead))finish(false,'The team was lost');
+    else if(ops.every(o=>o.dead))finish(false,gmode==='solo'?'You were killed':'The team was lost');
     else if(enemies.every(e=>e.dead)&&hostages.every(h=>h.rescued))finish(true,'Building secure');
   }
 }
 function finish(win,why){
   over=true;paused=true;
   if(win){tone(523,.25,.15);setTimeout(()=>tone(659,.25,.15),180);setTimeout(()=>tone(784,.4,.15),360)}else tone(150,.7,.18,'sawtooth');
-  try{if(win){const s=JSON.parse(localStorage.getItem('entryteam')||'{}');s[cur]=1;localStorage.setItem('entryteam',JSON.stringify(s))}}catch(e){}
+  try{if(win){const dk=gmode==='solo'?'entryteam_solo':'entryteam';const s=JSON.parse(localStorage.getItem(dk)||'{}');s[cur]=1;localStorage.setItem(dk,JSON.stringify(s))}}catch(e){}
   setTimeout(()=>showResult(win,why),900);
 }
 
@@ -555,9 +559,11 @@ $('snd').onclick=()=>{sndOn=!sndOn;$('snd').textContent=sndOn?'Snd':'Mute';if(sn
 $('spd').onclick=()=>{speed=speed%3+1;$('spd').textContent=speed+'×'};
 
 function showMenu(){
-  let done={};try{done=JSON.parse(localStorage.getItem('entryteam')||'{}')}catch(e){}
+  let done={};try{done=JSON.parse(localStorage.getItem(gmode==='solo'?'entryteam_solo':'entryteam')||'{}')}catch(e){}
   $('ov').className='';
   $('ov').innerHTML=`<div class="card"><h1>141 CQB CHALLENGE</h1><p class="sub">Real-time breach and clear tactics. Plan, pause, execute.</p>
+  <div class="row" style="margin-bottom:10px"><button id="gmSquad" class="${gmode==='squad'?'on':''}">Squad (3 operators)</button><button id="gmSolo" class="${gmode==='solo'?'on':''}">Solo (1 operator)</button></div>
+  ${gmode==='solo'?'<p class="sub" style="margin-top:0">Solo: you are alone, with 1 extra HP and 1 extra flashbang, and fewer hostiles. While the game runs, touch and drag on the map to steer your operator live. You still shoot automatically.</p>':''}
   ${MISSIONS.map((m,i)=>i===TOUR_I?`<button class="mbtn" data-m="${i}">∞ Tour of Duty<small>Endless random buildings that get harder each level. Currently level ${tourLevel}.</small></button>`:`<button class="mbtn" data-m="${i}">${i+1}. ${m.name}${done[i]?' ✓':''}<small>${m.brief}</small></button>`).join('')}
   <ol><li>Tap an operator, then drag to draw a route. Doors are kicked open on the way.</li>
   <li><b>Flash</b>: tap a spot to throw a flashbang when the route ends. Stay out of the blast.</li>
@@ -565,6 +571,8 @@ function showMenu(){
   <li><b>Hold</b>: tap to make an operator wait at the end of their route. Press <b>GO!</b> to release everyone who is holding, so the team breaches together.</li>
   <li>Press <b>▶ Go</b> to start. Pause any time to redraw routes. Operators in <b>Team B</b> also wait for the first <b>GO!</b>.</li>
   <li>Kill every hostile and touch each hostage before their guard executes them.</li></ol></div>`;
+  const setGm=g=>{gmode=g;try{localStorage.setItem('entryteam_gm',g)}catch(e){}showMenu()};
+  $('gmSquad').onclick=()=>setGm('squad');$('gmSolo').onclick=()=>setGm('solo');
   $('ov').querySelectorAll('.mbtn').forEach(b=>b.onclick=()=>{
     const i=+b.dataset.m;if(i===TOUR_I)MISSIONS[TOUR_I]=genMission(tourLevel);
     showLoadout(i);
@@ -574,13 +582,13 @@ function showLoadout(i){
   const M=MISSIONS[i];
   const draw=()=>{
     $('ov').innerHTML=`<div class="card"><h2>${M.name}</h2><p class="sub">${M.brief}</p>
-    ${[0,1,2].map(k=>`<div style="margin-bottom:12px"><div style="color:${OPCOL[k]};font-weight:700;margin-bottom:4px">Operator ${k+1}</div>
-      <div class="row" style="flex-wrap:wrap">${ROLES.map((r,ri)=>`<button class="${loadout[k]===ri?'on':''}" data-k="${k}" data-r="${ri}" style="min-height:36px;font-size:12px">${r.name}</button>`).join('')}</div>
-      <div style="color:var(--dim);font-size:12px;margin-top:4px">${ROLES[loadout[k]].desc}</div></div>`).join('')}
+    ${(gmode==='solo'?[0]:[0,1,2]).map(k=>{const cr=gmode==='solo'?soloRole:loadout[k];return `<div style="margin-bottom:12px"><div style="color:${OPCOL[k]};font-weight:700;margin-bottom:4px">${gmode==='solo'?'Your role':'Operator '+(k+1)}</div>
+      <div class="row" style="flex-wrap:wrap">${ROLES.map((r,ri)=>`<button class="${cr===ri?'on':''}" data-k="${k}" data-r="${ri}" style="min-height:36px;font-size:12px">${r.name}</button>`).join('')}</div>
+      <div style="color:var(--dim);font-size:12px;margin-top:4px">${ROLES[cr].desc}</div></div>`}).join('')}
     <button class="mbtn go" id="lStart" style="text-align:center;font-size:16px">Start mission</button>
     <button class="mbtn" id="lBack" style="text-align:center">Back</button></div>`;
-    $('ov').querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{loadout[+b.dataset.k]=+b.dataset.r;draw()});
-    $('lStart').onclick=()=>{try{localStorage.setItem('entryteam_kit',JSON.stringify(loadout))}catch(e){}$('ov').className='hide';loadMission(i)};
+    $('ov').querySelectorAll('button[data-k]').forEach(b=>b.onclick=()=>{if(gmode==='solo')soloRole=+b.dataset.r;else loadout[+b.dataset.k]=+b.dataset.r;draw()});
+    $('lStart').onclick=()=>{try{localStorage.setItem('entryteam_kit',JSON.stringify(loadout));localStorage.setItem('entryteam_solorole',String(soloRole))}catch(e){}$('ov').className='hide';loadMission(i)};
     $('lBack').onclick=showMenu;
   };
   $('ov').className='';draw();
@@ -603,6 +611,14 @@ function showResult(win,why){
 }
 
 /* ---------- input ---------- */
+function steer(o,p){
+  // live control: walk towards the finger, stopping short of walls
+  let tx=p.x,ty=p.y;const d=Math.hypot(tx-o.x,ty-o.y);
+  if(d<8){o.path=[];o.pi=0;return}
+  let last=null;
+  for(let k=1;k<=d/4;k++){const t=Math.min(1,k*4/d),x=o.x+(tx-o.x)*t,y=o.y+(ty-o.y)*t;if(!pathOK(x,y))break;last={x,y}}
+  if(last){o.path=[{x:last.x,y:last.y}];o.pi=0;o.finalA=null}
+}
 function toWorld(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-ox)/sc,y:(e.clientY-r.top-oy)/sc}}
 cv.addEventListener('pointerdown',e=>{
   if(over||!ops.length)return;
@@ -625,6 +641,7 @@ cv.addEventListener('pointerdown',e=>{
     return;
   }
   if(mode==='face'){if(!o.dead){const end=pathEnd(o);o.finalA=Math.atan2(p.y-end.y,p.x-end.x)}return}
+  if(gmode==='solo'&&running&&!paused&&mode==='move'&&!o.dead){steer(o,p);drag={o,live:true};return}
   if(!o.dead){
     const end=pathEnd(o);
     if(Math.hypot(p.x-end.x,p.y-end.y)<30){drag={o,last:{x:end.x,y:end.y}};return}
@@ -635,6 +652,7 @@ cv.addEventListener('pointerdown',e=>{
 });
 cv.addEventListener('pointermove',e=>{
   if(!drag)return;e.preventDefault();
+  if(drag.live){steer(drag.o,toWorld(e));return}
   const p=toWorld(e),d=Math.hypot(p.x-drag.last.x,p.y-drag.last.y);
   if(d<10)return;
   let ok=pathOK(p.x,p.y);
@@ -645,7 +663,7 @@ cv.addEventListener('pointermove',e=>{
   if(o.pi>=o.path.length){o.path=[];o.pi=0}
   o.path.push({x:p.x,y:p.y});drag.last={x:p.x,y:p.y};
 });
-const endDrag=()=>{drag=null};
+const endDrag=()=>{if(drag&&drag.live){drag.o.path=[];drag.o.pi=0}drag=null};
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 
 /* ---------- loop ---------- */

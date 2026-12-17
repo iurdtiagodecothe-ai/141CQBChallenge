@@ -12,6 +12,11 @@ You plan routes for a three-person entry team, then watch the raid play out. Pau
 - **Hold**: make an operator wait at the end of their route until you press **GO!**
 - Kill every hostile and reach each hostage before their guard executes them.
 
+## Game modes
+
+- **Squad**: command three operators, draw routes, pause and plan.
+- **Solo**: one operator with 1 extra HP, 1 extra flashbang and fewer hostiles. While the game runs, touch and drag the map to steer live. Aiming is automatic.
+
 ## Features
 
 - 4 handmade missions plus endless random buildings (Tour of Duty)
